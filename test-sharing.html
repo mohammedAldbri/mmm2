@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار مشاركة المواقع</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        .test-section {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .danger {
+            background: #f44336;
+        }
+        .danger:hover {
+            background: #da190b;
+        }
+        .info {
+            background: #2196F3;
+        }
+        .info:hover {
+            background: #0b7dda;
+        }
+        #output {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .success { background: rgba(76, 175, 80, 0.3); }
+        .error { background: rgba(244, 67, 54, 0.3); }
+        .warning { background: rgba(255, 193, 7, 0.3); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 اختبار نظام مشاركة المواقع</h1>
+        
+        <div class="test-section">
+            <h3>📍 اختبار الموقع</h3>
+            <button onclick="testLocation()">الحصول على موقعي</button>
+            <button onclick="saveTestLocation()" class="info">حفظ موقع تجريبي</button>
+            <div id="locationStatus" class="status"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>👥 إدارة المواقع</h3>
+            <button onclick="showAllLocations()" class="info">عرض جميع المواقع</button>
+            <button onclick="getStats()" class="info">عرض الإحصائيات</button>
+            <button onclick="clearData()" class="danger">مسح جميع البيانات</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🔄 اختبار التحديث المباشر</h3>
+            <button onclick="startAutoUpdate()" class="info">بدء التحديث التلقائي</button>
+            <button onclick="stopAutoUpdate()" class="danger">إيقاف التحديث</button>
+            <p>افتح هذه الصفحة في تبويب آخر لاختبار المشاركة المباشرة</p>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 النتائج</h3>
+            <div id="output">جاري التحميل...</div>
+        </div>
+    </div>
+
+    <script src="firebase-config.js"></script>
+    <script>
+        let updateInterval = null;
+        
+        function log(message) {
+            const output = document.getElementById('output');
+            const timestamp = new Date().toLocaleTimeString('ar-SA');
+            output.textContent += `[${timestamp}] ${message}\n`;
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function setStatus(message, type = 'success') {
+            const status = document.getElementById('locationStatus');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        // اختبار الحصول على الموقع
+        function testLocation() {
+            log('🔍 جاري الحصول على الموقع...');
+            
+            if (!navigator.geolocation) {
+                setStatus('❌ المتصفح لا يدعم تحديد الموقع', 'error');
+                log('❌ خطأ: المتصفح لا يدعم تحديد الموقع');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    const accuracy = position.coords.accuracy;
+                    
+                    setStatus(`✅ تم الحصول على الموقع: ${lat.toFixed(4)}, ${lon.toFixed(4)}`, 'success');
+                    log(`✅ الموقع: ${lat}, ${lon} (دقة: ${accuracy}م)`);
+                },
+                function(error) {
+                    setStatus(`❌ خطأ في الحصول على الموقع: ${error.message}`, 'error');
+                    log(`❌ خطأ: ${error.message}`);
+                },
+                {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 60000
+                }
+            );
+        }
+
+        // حفظ موقع تجريبي
+        function saveTestLocation() {
+            const testLat = 24.7136 + (Math.random() - 0.5) * 0.01; // الرياض مع تغيير عشوائي
+            const testLon = 46.6753 + (Math.random() - 0.5) * 0.01;
+            const userId = 'test_user_' + Math.floor(Math.random() * 1000);
+            
+            const success = window.sharedLocationService.saveLocation(
+                userId,
+                testLat,
+                testLon,
+                'client',
+                { test: true, timestamp: Date.now() / 1000 }
+            );
+            
+            if (success) {
+                log(`✅ تم حفظ موقع تجريبي: ${userId} في ${testLat.toFixed(4)}, ${testLon.toFixed(4)}`);
+                setStatus('✅ تم حفظ موقع تجريبي', 'success');
+            } else {
+                log('❌ فشل في حفظ الموقع التجريبي');
+                setStatus('❌ فشل في حفظ الموقع', 'error');
+            }
+        }
+
+        // عرض جميع المواقع
+        function showAllLocations() {
+            const locations = window.sharedLocationService.getLocations();
+            log(`📍 عدد المواقع المحفوظة: ${locations.length}`);
+            
+            if (locations.length === 0) {
+                log('📭 لا توجد مواقع محفوظة');
+                return;
+            }
+            
+            locations.forEach((loc, index) => {
+                const age = Math.floor((Date.now() - loc.lastSeen) / 1000);
+                log(`${index + 1}. ${loc.user_id} (${loc.role}) - ${loc.lat.toFixed(4)}, ${loc.lon.toFixed(4)} - منذ ${age}ث`);
+            });
+        }
+
+        // عرض الإحصائيات
+        function getStats() {
+            const stats = window.sharedLocationService.getStats();
+            log('📊 الإحصائيات:');
+            log(`   إجمالي المستخدمين: ${stats.total}`);
+            log(`   المندوبين: ${stats.drivers}`);
+            log(`   العملاء: ${stats.clients}`);
+            log(`   آخر تحديث: ${new Date(stats.lastUpdate).toLocaleString('ar-SA')}`);
+        }
+
+        // مسح البيانات
+        function clearData() {
+            if (confirm('هل أنت متأكد من مسح جميع البيانات؟')) {
+                window.sharedLocationService.clearAllData();
+                log('🗑️ تم مسح جميع البيانات');
+                setStatus('🗑️ تم مسح البيانات', 'warning');
+            }
+        }
+
+        // بدء التحديث التلقائي
+        function startAutoUpdate() {
+            if (updateInterval) {
+                log('⚠️ التحديث التلقائي يعمل بالفعل');
+                return;
+            }
+            
+            updateInterval = setInterval(() => {
+                const locations = window.sharedLocationService.getLocations();
+                log(`🔄 تحديث تلقائي - المواقع: ${locations.length}`);
+            }, 3000);
+            
+            log('▶️ تم بدء التحديث التلقائي (كل 3 ثوان)');
+        }
+
+        // إيقاف التحديث التلقائي
+        function stopAutoUpdate() {
+            if (updateInterval) {
+                clearInterval(updateInterval);
+                updateInterval = null;
+                log('⏹️ تم إيقاف التحديث التلقائي');
+            } else {
+                log('⚠️ التحديث التلقائي غير مفعل');
+            }
+        }
+
+        // إعداد مستمع للتحديثات
+        window.sharedLocationService.onLocationUpdate(function(locations) {
+            log(`🔔 تحديث مباشر - عدد المواقع: ${locations.length}`);
+        });
+
+        // رسالة ترحيب
+        window.addEventListener('load', function() {
+            log('🎉 مرحباً بك في اختبار نظام مشاركة المواقع');
+            log('💡 استخدم الأزرار أعلاه لاختبار النظام');
+            
+            if (window.sharedLocationService.broadcastChannel) {
+                log('✅ BroadcastChannel مدعوم - المشاركة المباشرة متاحة');
+            } else {
+                log('⚠️ BroadcastChannel غير مدعوم - استخدام التخزين المحلي فقط');
+            }
+        });
+    </script>
+</body>
+</html>

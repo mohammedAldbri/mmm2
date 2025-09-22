@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>تسجيل دخول مندوب</title>
+  <style>
+    body { font-family: Arial; text-align:center; padding:50px; }
+    input { display:block; margin:10px auto; padding:10px; width:250px; }
+    button { padding:10px 20px; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <h2>تسجيل دخول مندوب</h2>
+  <form id="loginForm">
+    <input type="text" name="username" placeholder="اسم المستخدم" required>
+    <input type="password" name="password" placeholder="كلمة المرور" required>
+    <button type="submit">تسجيل الدخول</button>
+  </form>
+  <p>ليس لديك حساب؟ <a href="register.html">إنشاء حساب جديد</a></p>
+
+
+  <script>
+    const form = document.getElementById('loginForm');
+    form.addEventListener('submit', function(e){
+      e.preventDefault();
+      const formData = new FormData(form);
+      fetch('check_driver.php', { method:'POST', body: formData })
+        .then(res => res.json())
+        .then(data => {
+          if(data.success){
+            // حفظ معلومات المندوب في localStorage
+            localStorage.setItem('driverInfo', JSON.stringify(data.driver_info));
+            window.location.href = 'work.html';
+          } else {
+            alert(data.message);
+          }
+        });
+    });
+  </script>
+</body>
+</html>

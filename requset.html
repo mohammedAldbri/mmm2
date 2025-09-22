@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>طلب مندوب توصيل</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body, html {
+      margin: 0;
+      height: 100%;
+      font-family: 'Roboto', 'Arial', sans-serif;
+      overflow: hidden;
+    }
+
+    #map {
+      height: 100vh;
+      width: 100vw;
+      position: relative;
+    }
+
+    /* تحسين شكل الخريطة لتبدو مثل Google Maps */
+    .leaflet-container {
+      font-family: 'Roboto', Arial, sans-serif;
+      background: #e5e3df;
+    }
+
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important;
+      border-radius: 2px !important;
+    }
+
+    .leaflet-control-zoom a {
+      background-color: #fff !important;
+      color: #666 !important;
+      border: none !important;
+      width: 40px !important;
+      height: 40px !important;
+      line-height: 40px !important;
+      font-size: 18px !important;
+      font-weight: bold !important;
+      text-decoration: none !important;
+      border-radius: 2px !important;
+      box-shadow: none !important;
+    }
+
+    .leaflet-control-zoom a:hover {
+      background-color: #f5f5f5 !important;
+      color: #333 !important;
+    }
+
+    .leaflet-control-zoom a:first-child {
+      border-radius: 2px 2px 0 0 !important;
+    }
+
+    .leaflet-control-zoom a:last-child {
+      border-radius: 0 0 2px 2px !important;
+    }
+
+    /* تحسين النوافذ المنبثقة */
+    .leaflet-popup-content-wrapper {
+      border-radius: 8px !important;
+      box-shadow: 0 3px 14px rgba(0,0,0,0.4) !important;
+      border: none !important;
+    }
+
+    .leaflet-popup-tip {
+      box-shadow: 0 3px 14px rgba(0,0,0,0.4) !important;
+    }
+
+    /* شريط البحث والتحكم العلوي */
+    #mapControls {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      right: 20px;
+      z-index: 1000;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #searchBox {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      font-size: 16px;
+      background: white;
+      outline: none;
+    }
+
+    #locationBtn {
+      background: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      cursor: pointer;
+      font-size: 18px;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #locationBtn:hover {
+      background: #f5f5f5;
+    }
+
+    /* نافذة حالة الطلب */
+    #requestStatus {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      z-index: 1000;
+      min-width: 320px;
+      text-align: center;
+      display: none;
+      border: 1px solid #e0e0e0;
+    }
+
+    .status-pending {
+      color: #ff9800;
+      font-weight: 500;
+    }
+
+    .status-accepted {
+      color: #4CAF50;
+      font-weight: 500;
+    }
+
+    .status-rejected {
+      color: #f44336;
+      font-weight: 500;
+    }
+
+    /* تحسين العلامات المخصصة */
+    .custom-marker {
+      border-radius: 50%;
+      border: 3px solid white;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .custom-marker:hover {
+      transform: scale(1.1);
+    }
+
+    .driver-marker {
+      background: #4285f4;
+      width: 20px;
+      height: 20px;
+    }
+
+    .client-marker {
+      background: #ea4335;
+      width: 20px;
+      height: 20px;
+    }
+
+    /* شريط المعلومات السفلي */
+    #infoBar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255,255,255,0.95);
+      padding: 15px 20px;
+      z-index: 999;
+      border-top: 1px solid #e0e0e0;
+      backdrop-filter: blur(10px);
+    }
+
+    #infoBar .info-item {
+      display: inline-block;
+      margin-right: 20px;
+      font-size: 14px;
+      color: #666;
+    }
+
+    #infoBar .info-value {
+      font-weight: 500;
+      color: #333;
+    }
+
+    /* تحسين النوافذ المنبثقة */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px !important;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
+      border: none !important;
+      padding: 0 !important;
+    }
+
+    .leaflet-popup-content {
+      margin: 0 !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+    }
+
+    .leaflet-popup-tip {
+      box-shadow: 0 3px 14px rgba(0,0,0,0.4) !important;
+    }
+
+    .custom-popup .leaflet-popup-close-button {
+      color: #666 !important;
+      font-size: 20px !important;
+      padding: 8px !important;
+    }
+
+    /* تحسين علامة البحث */
+    .search-marker {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    /* تأثيرات الحركة */
+    .custom-marker {
+      transition: transform 0.2s ease;
+    }
+
+    .custom-marker:hover {
+      transform: scale(1.1);
+    }
+
+    /* تمييز العملاء المختلفين */
+    .current-client-marker {
+      animation: pulse-red 2s infinite;
+    }
+
+    .other-client-marker {
+      animation: pulse-orange 3s infinite;
+    }
+
+    @keyframes pulse-red {
+      0% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(234, 67, 53, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0); }
+    }
+
+    @keyframes pulse-orange {
+      0% { box-shadow: 0 0 0 0 rgba(255, 107, 53, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(255, 107, 53, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 107, 53, 0); }
+    }
+
+    /* تحسين شريط التحكم */
+    .leaflet-control-layers {
+      border-radius: 8px !important;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3) !important;
+      border: none !important;
+    }
+
+    .leaflet-control-layers-toggle {
+      background-color: white !important;
+      width: 40px !important;
+      height: 40px !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="map">
+    <!-- شريط التحكم العلوي -->
+    <div id="mapControls">
+      <input type="text" id="searchBox" placeholder="🔍 ابحث عن موقع...">
+      <button id="locationBtn" onclick="toggleLocationTracking()" title="تتبع موقعي">📍</button>
+      <button id="trackingStatus" style="display:none; background:#34a853; color:white; border:none; padding:8px 12px; border-radius:6px; font-size:12px;">🔴 متتبع</button>
+      <button onclick="showDetailedStats()" style="background:white; color:#666; border:none; padding:8px 12px; border-radius:6px; font-size:12px; margin-right:5px;" title="إحصائيات مفصلة">📊</button>
+    </div>
+
+    <!-- شريط المعلومات السفلي -->
+    <div id="infoBar">
+      <div class="info-item">
+        <span>المندوبين المتاحين: </span>
+        <span class="info-value" id="driversCount">0</span>
+      </div>
+      <div class="info-item">
+        <span>موقعك: </span>
+        <span class="info-value" id="userLocation">جاري التحديد...</span>
+      </div>
+      <div class="info-item">
+        <span>آخر تحديث: </span>
+        <span class="info-value" id="lastUpdate">الآن</span>
+      </div>
+    </div>
+
+    <!-- مفتاح الألوان -->
+    <div style="position: absolute; top: 80px; left: 20px; background: rgba(255,255,255,0.95); padding: 15px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 999; font-size: 12px; backdrop-filter: blur(10px);">
+      <div style="font-weight: bold; margin-bottom: 8px; color: #333;">🗺️ دليل الخريطة</div>
+      <div style="display: flex; align-items: center; margin: 4px 0;">
+        <div style="width: 16px; height: 16px; background: #ea4335; border-radius: 50%; margin-left: 8px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);"></div>
+        <span>موقعك الحالي</span>
+      </div>
+      <div style="display: flex; align-items: center; margin: 4px 0;">
+        <div style="width: 16px; height: 16px; background: #ff6b35; border-radius: 50%; margin-left: 8px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3);"></div>
+        <span>عملاء آخرين</span>
+      </div>
+      <div style="display: flex; align-items: center; margin: 4px 0;">
+        <div style="width: 20px; height: 20px; background: #4285f4; border-radius: 50%; margin-left: 8px; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px;">🚗</div>
+        <span>مندوبين متاحين</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة حالة الطلب -->
+  <div id="requestStatus">
+    <div id="statusContent">
+      لا توجد طلبات نشطة
+    </div>
+  </div>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="firebase-config.js"></script>
+  <script>
+    // إعداد الخريطة مع تحسينات Google Maps
+    var map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false,
+      maxZoom: 20,
+      minZoom: 3
+    }).setView([24.7136, 46.6753], 6); // الرياض كنقطة بداية
+
+    // إضافة أزرار التكبير في الموضع الصحيح
+    L.control.zoom({
+      position: 'bottomright'
+    }).addTo(map);
+
+    // استخدام خرائط أفضل تشبه Google Maps
+    var satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles © Esri',
+      maxZoom: 20
+    });
+
+    var streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 20
+    });
+
+    var hybridLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+      attribution: '© Google',
+      maxZoom: 20
+    });
+
+    // إضافة الطبقة الافتراضية
+    streetLayer.addTo(map);
+
+    // إضافة تحكم في طبقات الخريطة
+    var baseLayers = {
+      "🗺️ خريطة الشوارع": streetLayer,
+      "🛰️ صور الأقمار الصناعية": satelliteLayer,
+      "🌍 مختلط": hybridLayer
+    };
+
+    L.control.layers(baseLayers).addTo(map);
+
+    // متغيرات عامة
+    var userMarker = null;
+    var driverMarkers = [];
+    var clientMarkers = [];
+    var currentUserLocation = null;
+    var watchId = null;
+    var isTrackingLocation = false;
+    var locationAccuracyCircle = null;
+
+    // دالة إنشاء علامات مخصصة تشبه Google Maps
+    function createCustomIcon(role, isCurrentUser = false, userData = null) {
+      var iconHtml, className;
+
+      if (role === 'client') {
+        var bgColor = isCurrentUser ? '#ea4335' : '#ff6b35'; // لون مختلف للعملاء الآخرين
+        var borderColor = isCurrentUser ? 'white' : '#fff';
+        var emoji = isCurrentUser ? '👤' : '👥';
+
+        iconHtml = `
+          <div style="
+            width: 24px;
+            height: 24px;
+            background: ${bgColor};
+            border: 3px solid ${borderColor};
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+          " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">${emoji}</div>
+        `;
+        className = isCurrentUser ? 'current-client-marker' : 'other-client-marker';
+      } else {
+        iconHtml = `
+          <div style="
+            width: 32px;
+            height: 32px;
+            background: #4285f4;
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+          " onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">🚗</div>
+        `;
+        className = 'driver-marker';
+      }
+
+      return L.divIcon({
+        html: iconHtml,
+        className: className,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
+        popupAnchor: [0, -16]
+      });
+    }
+
+    function addMarker(lat, lon, role, userData, isCurrentUser = false) {
+      var icon = createCustomIcon(role, isCurrentUser, userData);
+      var marker = L.marker([lat, lon], { icon: icon }).addTo(map);
+
+      // إضافة نافذة منبثقة محسنة للمندوبين
+      if (role === 'driver' && userData && userData.driver_info) {
+        var driverInfo = userData.driver_info;
+        var distance = currentUserLocation ?
+          calculateDistance(currentUserLocation.lat, currentUserLocation.lng, lat, lon) : 'غير محدد';
+
+        var popupContent = `
+          <div style="text-align: center; font-family: 'Roboto', Arial; padding: 10px; min-width: 200px;">
+            <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 10px;">
+              <div style="width: 50px; height: 50px; background: #4285f4; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; margin-right: 10px;">🚗</div>
+              <div>
+                <h3 style="margin: 0; color: #333; font-size: 18px;">${driverInfo.username}</h3>
+                <p style="margin: 2px 0; color: #666; font-size: 14px;">مندوب توصيل</p>
+              </div>
+            </div>
+
+            <div style="background: #f8f9fa; padding: 10px; border-radius: 8px; margin: 10px 0;">
+              <div style="display: flex; justify-content: space-between; margin: 5px 0;">
+                <span style="color: #666;">📞 الهاتف:</span>
+                <span style="font-weight: 500;">${driverInfo.phone}</span>
+              </div>
+              <div style="display: flex; justify-content: space-between; margin: 5px 0;">
+                <span style="color: #666;">📍 المسافة:</span>
+                <span style="font-weight: 500;">${distance}</span>
+              </div>
+            </div>
+
+            ${driverInfo.car_image ? `
+              <img src="${driverInfo.car_image}" style="width:100%; max-width:150px; height:80px; object-fit:cover; border-radius:8px; margin:10px 0;">
+            ` : ''}
+
+            <button onclick="sendRequest('${userData.user_id}', '${driverInfo.username}')"
+                    style="
+                      background: linear-gradient(45deg, #4285f4, #34a853);
+                      color: white;
+                      border: none;
+                      padding: 12px 24px;
+                      border-radius: 25px;
+                      cursor: pointer;
+                      font-size: 14px;
+                      font-weight: 500;
+                      width: 100%;
+                      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+                      transition: all 0.3s ease;
+                    "
+                    onmouseover="this.style.transform='translateY(-1px)'; this.style.boxShadow='0 4px 8px rgba(0,0,0,0.3)'"
+                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 2px 4px rgba(0,0,0,0.2)'">
+              📤 إرسال طلب توصيل
+            </button>
+          </div>
+        `;
+        marker.bindPopup(popupContent, {
+          maxWidth: 300,
+          className: 'custom-popup'
+        });
+      } else if (role === 'client') {
+        if (isCurrentUser) {
+          marker.bindPopup(`
+            <div style="text-align:center; font-family: 'Roboto', Arial; padding: 15px;">
+              <div style="font-size: 24px; margin-bottom: 10px;">📍</div>
+              <h3 style="margin: 0; color: #333;">موقعك الحالي</h3>
+              <p style="margin: 5px 0; color: #666; font-size: 14px;">يمكن للمندوبين والعملاء الآخرين رؤية موقعك</p>
+            </div>
+          `, {
+            className: 'custom-popup'
+          });
+        } else {
+          // نافذة منبثقة للعملاء الآخرين
+          var clientId = userData ? userData.user_id : 'عميل';
+          var joinTime = userData ? new Date(userData.timestamp * 1000).toLocaleTimeString('ar-SA') : 'غير محدد';
+          var distance = currentUserLocation ?
+            calculateDistance(currentUserLocation.lat, currentUserLocation.lng, lat, lon) : 'غير محدد';
+
+          marker.bindPopup(`
+            <div style="text-align:center; font-family: 'Roboto', Arial; padding: 15px; min-width: 180px;">
+              <div style="font-size: 24px; margin-bottom: 10px;">👥</div>
+              <h3 style="margin: 0; color: #333;">عميل آخر</h3>
+              <div style="background: #f8f9fa; padding: 10px; border-radius: 8px; margin: 10px 0;">
+                <div style="display: flex; justify-content: space-between; margin: 5px 0; font-size: 14px;">
+                  <span style="color: #666;">📍 المسافة:</span>
+                  <span style="font-weight: 500;">${distance}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin: 5px 0; font-size: 14px;">
+                  <span style="color: #666;">⏰ انضم:</span>
+                  <span style="font-weight: 500;">${joinTime}</span>
+                </div>
+              </div>
+              <p style="margin: 5px 0; color: #666; font-size: 12px;">عميل يبحث عن مندوب توصيل</p>
+            </div>
+          `, {
+            className: 'custom-popup'
+          });
+        }
+      }
+
+      return marker;
+    }
+
+    // دالة حساب المسافة
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      var R = 6371; // نصف قطر الأرض بالكيلومتر
+      var dLat = (lat2 - lat1) * Math.PI / 180;
+      var dLon = (lon2 - lon1) * Math.PI / 180;
+      var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon/2) * Math.sin(dLon/2);
+      var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      var distance = R * c;
+
+      if (distance < 1) {
+        return Math.round(distance * 1000) + ' متر';
+      } else {
+        return distance.toFixed(1) + ' كم';
+      }
+    }
+
+    // إنشاء معرف فريد للعميل
+    var userId = localStorage.getItem('clientUserId') || 'client_' + Date.now();
+    localStorage.setItem('clientUserId', userId);
+
+    // دالة الحصول على الموقع الحالي مع التتبع المستمر
+    function getCurrentLocation() {
+      if ("geolocation" in navigator) {
+        document.getElementById('userLocation').textContent = 'جاري تحديد الموقع...';
+
+        // إيقاف التتبع السابق إن وجد
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+        }
+
+        // بدء التتبع المستمر للموقع
+        watchId = navigator.geolocation.watchPosition(
+          function(position) {
+            var lat = position.coords.latitude;
+            var lon = position.coords.longitude;
+            var accuracy = position.coords.accuracy;
+
+            currentUserLocation = { lat: lat, lng: lon };
+            isTrackingLocation = true;
+
+            // تحديث موقع العلامة بدلاً من إنشاء علامة جديدة
+            updateUserMarker(lat, lon, accuracy);
+
+            // تحديث شريط المعلومات
+            updateLocationInfo(lat, lon);
+
+            // حفظ الموقع باستخدام النظام الجديد
+            const success = window.sharedLocationService.saveLocation(
+              userId,
+              lat,
+              lon,
+              'client',
+              { timestamp: Date.now() / 1000 }
+            );
+
+            // محاولة إرسال للسيرفر أيضاً (للتوافق مع الخوادم التقليدية)
+            fetch('save_location.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                lat: lat,
+                lon: lon,
+                role: 'client',
+                user_id: userId
+              })
+            }).catch(error => {
+              console.log('الخادم غير متاح، استخدام التخزين المحلي');
+            });
+
+          },
+          function(error) {
+            var errorMsg = 'خطأ في تحديد الموقع';
+            switch(error.code) {
+              case error.PERMISSION_DENIED:
+                errorMsg = 'تم رفض الوصول للموقع';
+                break;
+              case error.POSITION_UNAVAILABLE:
+                errorMsg = 'الموقع غير متوفر';
+                break;
+              case error.TIMEOUT:
+                errorMsg = 'انتهت مهلة تحديد الموقع';
+                break;
+            }
+            document.getElementById('userLocation').textContent = errorMsg;
+            console.error('خطأ في الموقع:', error);
+
+            // إعادة المحاولة بعد 5 ثوان
+            setTimeout(getCurrentLocation, 5000);
+          },
+          {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 5000 // تحديث كل 5 ثوان
+          }
+        );
+      } else {
+        alert('⚠️ متصفحك لا يدعم تحديد الموقع.');
+      }
+    }
+
+    // دالة تحديث علامة المستخدم
+    function updateUserMarker(lat, lon, accuracy) {
+      // إزالة العلامة والدائرة السابقة
+      if (userMarker) {
+        map.removeLayer(userMarker);
+      }
+      if (locationAccuracyCircle) {
+        map.removeLayer(locationAccuracyCircle);
+      }
+
+      // إضافة دائرة دقة الموقع
+      locationAccuracyCircle = L.circle([lat, lon], {
+        radius: accuracy,
+        fillColor: '#4285f4',
+        fillOpacity: 0.1,
+        color: '#4285f4',
+        weight: 1,
+        opacity: 0.3
+      }).addTo(map);
+
+      // إضافة علامة المستخدم الجديدة (المستخدم الحالي)
+      userMarker = addMarker(lat, lon, 'client', { user_id: userId, timestamp: Date.now() / 1000 }, true);
+
+      // تحريك الخريطة بسلاسة للموقع الجديد (فقط في المرة الأولى أو إذا كان المستخدم بعيداً)
+      var currentCenter = map.getCenter();
+      var distance = map.distance(currentCenter, [lat, lon]);
+
+      if (!isTrackingLocation || distance > 100) { // إذا كان بعيداً أكثر من 100 متر
+        map.setView([lat, lon], Math.max(map.getZoom(), 16), {
+          animate: true,
+          duration: 1
+        });
+      } else {
+        // تحريك سلس للموقع الجديد
+        map.panTo([lat, lon], {
+          animate: true,
+          duration: 0.5
+        });
+      }
+    }
+
+    // دالة إيقاف تتبع الموقع
+    function stopLocationTracking() {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        isTrackingLocation = false;
+        console.log('تم إيقاف تتبع الموقع');
+      }
+    }
+
+    // دالة إعادة تشغيل تتبع الموقع
+    function startLocationTracking() {
+      getCurrentLocation();
+      console.log('تم بدء تتبع الموقع');
+    }
+
+    // دالة التحكم في تشغيل/إيقاف التتبع
+    function toggleLocationTracking() {
+      var locationBtn = document.getElementById('locationBtn');
+      var trackingStatus = document.getElementById('trackingStatus');
+
+      if (isTrackingLocation) {
+        // إيقاف التتبع
+        stopLocationTracking();
+        locationBtn.style.background = 'white';
+        locationBtn.style.color = '#666';
+        locationBtn.title = 'بدء تتبع الموقع';
+        trackingStatus.style.display = 'none';
+      } else {
+        // بدء التتبع
+        startLocationTracking();
+        locationBtn.style.background = '#4285f4';
+        locationBtn.style.color = 'white';
+        locationBtn.title = 'إيقاف تتبع الموقع';
+        trackingStatus.style.display = 'inline-block';
+      }
+    }
+
+    // دالة مراقبة حالة الصفحة لتوفير البطارية
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) {
+        // الصفحة مخفية - تقليل تكرار التحديث
+        if (watchId !== null) {
+          navigator.geolocation.clearWatch(watchId);
+          // إعادة تشغيل التتبع بتكرار أقل
+          watchId = navigator.geolocation.watchPosition(
+            function(position) {
+              var lat = position.coords.latitude;
+              var lon = position.coords.longitude;
+              var accuracy = position.coords.accuracy;
+
+              currentUserLocation = { lat: lat, lng: lon };
+              updateUserMarker(lat, lon, accuracy);
+              updateLocationInfo(lat, lon);
+
+              // حفظ الموقع باستخدام النظام الجديد
+              window.sharedLocationService.saveLocation(
+                userId,
+                lat,
+                lon,
+                'client',
+                { timestamp: Date.now() / 1000 }
+              );
+
+              // محاولة إرسال للسيرفر أيضاً
+              fetch('save_location.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  lat: lat,
+                  lon: lon,
+                  role: 'client',
+                  user_id: userId
+                })
+              }).catch(error => {
+                console.log('الخادم غير متاح، استخدام التخزين المحلي');
+              });
+            },
+            function(error) {
+              console.error('خطأ في الموقع (وضع الخلفية):', error);
+            },
+            {
+              enableHighAccuracy: false, // دقة أقل لتوفير البطارية
+              timeout: 30000,
+              maximumAge: 30000 // تحديث كل 30 ثانية في الخلفية
+            }
+          );
+        }
+      } else {
+        // الصفحة ظاهرة - العودة للتتبع العادي
+        if (isTrackingLocation) {
+          getCurrentLocation();
+        }
+      }
+    });
+
+    // دالة تحديث معلومات الموقع
+    function updateLocationInfo(lat, lon) {
+      // تحديث النص في شريط المعلومات مع حالة التتبع
+      var statusIcon = isTrackingLocation ? '🔴' : '📍';
+      document.getElementById('userLocation').textContent = `${statusIcon} ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+
+      // الحصول على اسم المكان (اختياري) - مع تقليل الطلبات
+      if (!updateLocationInfo.lastCall || Date.now() - updateLocationInfo.lastCall > 10000) {
+        updateLocationInfo.lastCall = Date.now();
+
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=ar`)
+          .then(response => response.json())
+          .then(data => {
+            if (data.display_name) {
+              var locationName = data.display_name.split(',')[0];
+              document.getElementById('userLocation').textContent = `${statusIcon} ${locationName}`;
+            }
+          })
+          .catch(() => {
+            // في حالة فشل الحصول على اسم المكان، نبقي على الإحداثيات
+          });
+      }
+    }
+
+    // تشغيل تحديد الموقع عند تحميل الصفحة
+    getCurrentLocation();
+
+    // جلب كل المستخدمين وعرضهم
+    function loadUsers() {
+      // استخدام النظام الجديد للمشاركة
+      const locations = window.sharedLocationService.getLocations();
+      updateMapWithLocations(locations);
+    }
+
+    // دالة منفصلة لتحديث الخريطة
+    function updateMapWithLocations(data) {
+          // مسح علامات المندوبين والعملاء الآخرين السابقة
+          driverMarkers.forEach(marker => {
+            map.removeLayer(marker);
+          });
+          clientMarkers.forEach(marker => {
+            map.removeLayer(marker);
+          });
+          driverMarkers = [];
+          clientMarkers = [];
+
+          var driversCount = 0;
+          var clientsCount = 0;
+          var currentUserId = localStorage.getItem('clientUserId');
+
+          data.forEach(user => {
+            if (user.role === 'driver') {
+              var marker = addMarker(user.lat, user.lon, user.role, user, false);
+              driverMarkers.push(marker);
+              driversCount++;
+            } else if (user.role === 'client' && user.user_id !== currentUserId) {
+              // إظهار العملاء الآخرين (ليس المستخدم الحالي)
+              var marker = addMarker(user.lat, user.lon, user.role, user, false);
+              clientMarkers.push(marker);
+              clientsCount++;
+            }
+          });
+
+          // تحديث عداد المندوبين والعملاء
+          document.getElementById('driversCount').textContent = driversCount;
+
+          // إضافة عداد العملاء الآخرين إلى شريط المعلومات
+          updateClientsCount(clientsCount);
+
+          // تحديث وقت آخر تحديث
+          var now = new Date();
+          document.getElementById('lastUpdate').textContent =
+            now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // متغير لتتبع عدد العملاء السابق
+    var previousClientsCount = 0;
+
+    // دالة تحديث عداد العملاء
+    function updateClientsCount(count) {
+      var infoBar = document.getElementById('infoBar');
+      var existingClientsInfo = document.getElementById('clientsCountValue');
+
+      if (existingClientsInfo) {
+        existingClientsInfo.textContent = count;
+      } else {
+        // إضافة عنصر جديد لعداد العملاء
+        var clientsInfo = document.createElement('div');
+        clientsInfo.className = 'info-item';
+        clientsInfo.innerHTML = `
+          <span>العملاء الآخرين: </span>
+          <span class="info-value" id="clientsCountValue">${count}</span>
+        `;
+
+        // إدراج قبل آخر عنصر (آخر تحديث)
+        var lastUpdateElement = infoBar.lastElementChild;
+        infoBar.insertBefore(clientsInfo, lastUpdateElement);
+      }
+
+      // إشعار عند انضمام عميل جديد
+      if (count > previousClientsCount && previousClientsCount > 0) {
+        showNotification(`👥 انضم عميل جديد! العدد الإجمالي: ${count}`, 'info');
+      } else if (count < previousClientsCount && previousClientsCount > 0) {
+        showNotification(`👋 غادر عميل. العدد الإجمالي: ${count}`, 'info');
+      }
+
+      previousClientsCount = count;
+    }
+
+    // دالة إظهار الإشعارات
+    function showNotification(message, type = 'info') {
+      var notification = document.createElement('div');
+      notification.style.cssText = `
+        position: fixed;
+        top: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: ${type === 'info' ? '#4285f4' : '#34a853'};
+        color: white;
+        padding: 12px 20px;
+        border-radius: 25px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        z-index: 10000;
+        font-size: 14px;
+        font-weight: 500;
+        animation: slideDown 0.3s ease-out;
+      `;
+      notification.textContent = message;
+
+      document.body.appendChild(notification);
+
+      // إزالة الإشعار بعد 3 ثوان
+      setTimeout(() => {
+        notification.style.animation = 'slideUp 0.3s ease-in';
+        setTimeout(() => {
+          if (notification.parentNode) {
+            notification.parentNode.removeChild(notification);
+          }
+        }, 300);
+      }, 3000);
+    }
+
+    // إضافة CSS للرسوم المتحركة
+    var style = document.createElement('style');
+    style.textContent = `
+      @keyframes slideDown {
+        from { transform: translateX(-50%) translateY(-100%); opacity: 0; }
+        to { transform: translateX(-50%) translateY(0); opacity: 1; }
+      }
+      @keyframes slideUp {
+        from { transform: translateX(-50%) translateY(0); opacity: 1; }
+        to { transform: translateX(-50%) translateY(-100%); opacity: 0; }
+      }
+    `;
+    document.head.appendChild(style);
+
+    // وظيفة البحث
+    function setupSearch() {
+      var searchBox = document.getElementById('searchBox');
+
+      searchBox.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          var query = searchBox.value.trim();
+          if (query) {
+            searchLocation(query);
+          }
+        }
+      });
+    }
+
+    function searchLocation(query) {
+      var url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&accept-language=ar&limit=1`;
+
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          if (data && data.length > 0) {
+            var result = data[0];
+            var lat = parseFloat(result.lat);
+            var lon = parseFloat(result.lon);
+
+            map.setView([lat, lon], 15);
+
+            // إضافة علامة مؤقتة للموقع المبحوث عنه
+            var searchMarker = L.marker([lat, lon], {
+              icon: L.divIcon({
+                html: '<div style="background: #ff6b6b; color: white; padding: 5px 10px; border-radius: 15px; font-size: 12px; white-space: nowrap;">📍 ' + result.display_name.split(',')[0] + '</div>',
+                className: 'search-marker',
+                iconSize: [100, 30],
+                iconAnchor: [50, 30]
+              })
+            }).addTo(map);
+
+            // إزالة العلامة بعد 5 ثوان
+            setTimeout(() => {
+              map.removeLayer(searchMarker);
+            }, 5000);
+
+          } else {
+            alert('لم يتم العثور على الموقع المطلوب');
+          }
+        })
+        .catch(error => {
+          console.error('خطأ في البحث:', error);
+          alert('حدث خطأ أثناء البحث');
+        });
+    }
+
+    // إضافة مؤشر السرعة والاتجاه (اختياري)
+    function updateMovementInfo(position) {
+      if (position.coords.speed !== null && position.coords.speed > 0) {
+        var speed = (position.coords.speed * 3.6).toFixed(1); // تحويل من م/ث إلى كم/س
+        console.log(`السرعة: ${speed} كم/س`);
+      }
+
+      if (position.coords.heading !== null) {
+        var heading = position.coords.heading;
+        var direction = getDirection(heading);
+        console.log(`الاتجاه: ${direction}`);
+      }
+    }
+
+    function getDirection(heading) {
+      var directions = ['شمال', 'شمال شرق', 'شرق', 'جنوب شرق', 'جنوب', 'جنوب غرب', 'غرب', 'شمال غرب'];
+      var index = Math.round(heading / 45) % 8;
+      return directions[index];
+    }
+
+    // إضافة مستمع لأحداث الشبكة لتوفير البطارية
+    window.addEventListener('online', function() {
+      console.log('الاتصال متوفر - استئناف التتبع الكامل');
+      if (isTrackingLocation) {
+        getCurrentLocation();
+      }
+    });
+
+    window.addEventListener('offline', function() {
+      console.log('لا يوجد اتصال - إيقاف التتبع مؤقتاً');
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    });
+
+    // إعداد مستمع للتحديثات المباشرة
+    window.sharedLocationService.onLocationUpdate(function(locations) {
+      updateMapWithLocations(locations);
+    });
+
+    // تشغيل الوظائف
+    setupSearch();
+    loadUsers();
+
+    // تحديث دوري كنسخة احتياطية
+    setInterval(loadUsers, 10000);
+
+    // إضافة مستمع لتحديث الصفحة عند العودة إليها
+    document.addEventListener('visibilitychange', function() {
+      if (!document.hidden) {
+        // تحديث فوري عند العودة للصفحة
+        loadUsers();
+      }
+    });
+
+    // دالة إظهار الإحصائيات المفصلة
+    function showDetailedStats() {
+      var driversCount = driverMarkers.length;
+      var clientsCount = clientMarkers.length;
+      var totalUsers = driversCount + clientsCount + 1; // +1 للمستخدم الحالي
+
+      var statsContent = `
+        <div style="text-align: center; font-family: 'Roboto', Arial; padding: 20px; min-width: 250px;">
+          <h3 style="margin: 0 0 15px 0; color: #333;">📊 إحصائيات الخريطة</h3>
+
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin: 10px 0;">
+            <div style="display: flex; justify-content: space-between; margin: 8px 0;">
+              <span style="color: #666;">🚗 المندوبين المتاحين:</span>
+              <span style="font-weight: 500; color: #4285f4;">${driversCount}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin: 8px 0;">
+              <span style="color: #666;">👥 العملاء الآخرين:</span>
+              <span style="font-weight: 500; color: #ff6b35;">${clientsCount}</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin: 8px 0;">
+              <span style="color: #666;">📍 أنت:</span>
+              <span style="font-weight: 500; color: #ea4335;">1</span>
+            </div>
+            <hr style="margin: 10px 0; border: none; border-top: 1px solid #e0e0e0;">
+            <div style="display: flex; justify-content: space-between; margin: 8px 0;">
+              <span style="color: #333; font-weight: 500;">👨‍👩‍👧‍👦 إجمالي المستخدمين:</span>
+              <span style="font-weight: bold; color: #34a853;">${totalUsers}</span>
+            </div>
+          </div>
+
+          <div style="background: #e3f2fd; padding: 10px; border-radius: 8px; margin: 10px 0;">
+            <div style="font-size: 12px; color: #1976d2;">
+              💡 نصيحة: انقر على أي علامة لرؤية التفاصيل
+            </div>
+          </div>
+
+          <button onclick="map.closePopup()" style="
+            background: #4285f4;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 10px;
+          ">إغلاق</button>
+        </div>
+      `;
+
+      // إنشاء نافذة منبثقة في وسط الخريطة
+      var center = map.getCenter();
+      var popup = L.popup({
+        maxWidth: 300,
+        className: 'stats-popup'
+      })
+      .setLatLng(center)
+      .setContent(statsContent)
+      .openOn(map);
+    }
+
+    // رسالة ترحيب للمستخدمين الجدد
+    function showWelcomeMessage() {
+      var isFirstVisit = !localStorage.getItem('hasVisited');
+
+      if (isFirstVisit) {
+        localStorage.setItem('hasVisited', 'true');
+
+        setTimeout(() => {
+          // تحديد نوع النظام المستخدم
+          var systemType = window.sharedLocationService.broadcastChannel ?
+            'نظام مشاركة محلي متقدم' : 'نظام تخزين محلي';
+
+          showNotification(`🎉 مرحباً! تم تفعيل ${systemType}`, 'info');
+
+          setTimeout(() => {
+            showNotification('👥 يمكنك الآن رؤية جميع العملاء والمندوبين على الخريطة', 'info');
+          }, 3000);
+
+          setTimeout(() => {
+            showNotification('💡 انقر على أي علامة لرؤية التفاصيل', 'info');
+          }, 6000);
+        }, 2000);
+      }
+    }
+
+    // بدء تتبع الموقع تلقائياً
+    setTimeout(function() {
+      toggleLocationTracking();
+      showWelcomeMessage();
+    }, 1000);
+
+    // دالة إرسال الطلب
+    function sendRequest(driverId, driverName) {
+      var clientUserId = localStorage.getItem('clientUserId');
+
+      fetch('send_request.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: clientUserId,
+          driver_id: driverId,
+          driver_name: driverName
+        })
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          alert('✅ تم إرسال الطلب بنجاح! سيتم إشعارك عند الرد.');
+          checkRequestStatus(); // بدء تتبع حالة الطلب
+        } else {
+          alert('❌ ' + (data.message || 'حدث خطأ في إرسال الطلب.'));
+        }
+      });
+    }
+
+    // تتبع حالة الطلب
+    function checkRequestStatus() {
+      var clientUserId = localStorage.getItem('clientUserId');
+      if (!clientUserId) return;
+
+      fetch(`check_request_status.php?client_id=${clientUserId}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.success && data.request) {
+            updateRequestStatusUI(data.request);
+          } else {
+            hideRequestStatus();
+          }
+        });
+    }
+
+    function updateRequestStatusUI(request) {
+      var statusDiv = document.getElementById('requestStatus');
+      var contentDiv = document.getElementById('statusContent');
+
+      var statusText = '';
+      var statusClass = '';
+
+      switch(request.status) {
+        case 'pending':
+          statusText = `⏳ في انتظار رد ${request.driver_name}...`;
+          statusClass = 'status-pending';
+          break;
+        case 'accepted':
+          statusText = `✅ تم قبول طلبك من ${request.driver_name}!<br>المندوب في طريقه إليك`;
+          statusClass = 'status-accepted';
+          break;
+        case 'rejected':
+          statusText = `❌ تم رفض طلبك من ${request.driver_name}`;
+          statusClass = 'status-rejected';
+          break;
+      }
+
+      contentDiv.innerHTML = `<div class="${statusClass}">${statusText}</div>`;
+      statusDiv.style.display = 'block';
+    }
+
+    function hideRequestStatus() {
+      document.getElementById('requestStatus').style.display = 'none';
+    }
+
+    // تحديث حالة الطلب كل 3 ثوانٍ
+    setInterval(checkRequestStatus, 3000);
+    checkRequestStatus(); // فحص أولي
+  </script>
+</body>
+</html>
